@@ -1,0 +1,171 @@
+# Pipeline 1: Build, Dev Deploy, Stage Deploy, & Export
+# Pipeline_name: eda_cdc_health_diab_ml_databricks
+# Triggers: main (dev), stage (stage deploy & export)
+
+trigger:
+  branches:
+    include:
+      - main
+      - stage
+
+variables:
+  PYTHON_VERSION: '3.10'
+  ARTIFACT_NAME: 'wheel'
+  BUNDLE_CONFIG_DEV: 'databricks_dev.yml'
+  BUNDLE_CONFIG_STAGE: 'databricks_stage.yml'
+
+
+#-----------------------------------
+# 2) BUILD Wheel
+#-----------------------------------
+
+
+stages:
+- stage: Build
+  displayName: Build Wheel
+  jobs:
+    - job: Build
+      displayName: "Build and publish wheel artifact"
+      pool:
+        vmImage: 'ubuntu-latest'
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+
+        - task: UsePythonVersion@0
+          displayName: "Use Python $(PYTHON_VERSION)"
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+
+        - script: |
+            set -euxo pipefail
+            python -m pip install --upgrade pip build
+            python -m build
+          displayName: "Build wheel"
+
+        - publish: dist
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Publish wheel artifact"
+
+  #-----------------------------------
+  # 2) DEPLOY TO DEV (main branch)
+  #-----------------------------------
+
+- stage: Deploy_Dev
+  displayName: Deploy to Main
+  dependsOn: Build
+  condition: and(succeeded(), eq(variables['Build.SourceBranchName'], 'main'))
+  variables:
+    - group: DATABRICKS_DEV
+  jobs:
+    - job: DeployDevBundle
+      displayName: "Validate & Deploy Main bundle"
+      pool:
+        vmImage: 'ubuntu-latest'
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+        - download: current
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Download wheel artifact"
+
+        - script: |
+            set -euxo pipefail
+            rm -rf dist && mkdir -p dist
+            # Pick first wheel in artifact folder (only one expected)
+            WHEEL_FILE=$(ls "$(Pipeline.Workspace)/$(ARTIFACT_NAME)"/*.whl | head -n 1)
+            cp "$WHEEL_FILE" dist/
+            echo "Copied wheel to dist/: $WHEEL_FILE"
+            ls -lh dist
+          displayName: "Prepare dist/ for bundle deploy (Dev)"
+
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+
+        - script: |
+            python -m pip install --upgrade pip
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+          displayName: "Install Databricks CLI"
+
+        - script: |
+            cat > ~/.databrickscfg <<EOF
+            [DEV]
+            host = ${DATABRICKS_HOST}
+            client_id = ${DATABRICKS_CLIENT_ID}
+            client_secret = ${DATABRICKS_CLIENT_SECRET}
+            EOF
+            cp $(BUNDLE_CONFIG_DEV) databricks.yml
+            echo "Validating dev bundle (config: $(BUNDLE_CONFIG_DEV))..."
+            databricks bundle validate --target main --profile DEV
+            echo "Deploying dev bundle (config: $(BUNDLE_CONFIG_DEV))..."
+            databricks bundle deploy --target main --profile DEV
+          displayName: "Validate & Deploy"
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
+
+
+  #-----------------------------------
+  # 3) DEPLOY TO STAGE (stage branch)
+  #-----------------------------------
+
+- stage: Deploy_Stage
+  displayName: Deploy to Stage
+  dependsOn: Build
+  condition: and(succeeded(), eq(variables['Build.SourceBranchName'], 'stage'))
+  variables:
+    - group: DATABRICKS_STAGING
+  jobs:
+    - job: DeployStageBundle
+      displayName: "Validate & Deploy Stage bundle"
+      pool:
+        vmImage: 'ubuntu-latest'
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+        - download: current
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Download wheel artifact"
+
+        - script: |
+            set -euxo pipefail
+            rm -rf dist && mkdir -p dist
+            WHEEL_FILE=$(ls "$(Pipeline.Workspace)/$(ARTIFACT_NAME)"/*.whl | head -n 1)
+            cp "$WHEEL_FILE" dist/
+            echo "Copied wheel to dist/: $WHEEL_FILE"
+            ls -lh dist
+          displayName: "Prepare dist/ for bundle deploy (Stage)"
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+
+        - script: |
+            python -m pip install --upgrade pip
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+          displayName: "Install Databricks CLI"
+
+        - script: |
+            cat > ~/.databrickscfg <<EOF
+            [STAGE]
+            host = ${DATABRICKS_HOST}
+            client_id = ${DATABRICKS_CLIENT_ID}
+            client_secret = ${DATABRICKS_CLIENT_SECRET}
+            EOF
+            cp $(BUNDLE_CONFIG_STAGE) databricks.yml
+            echo "Validating stage bundle (config: $(BUNDLE_CONFIG_STAGE))..."
+            databricks bundle validate --target stage --profile STAGE
+            echo "Deploying stage bundle (config: $(BUNDLE_CONFIG_STAGE))..."
+            databricks bundle deploy --target stage --profile STAGE
+          displayName: "Validate & Deploy"
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
+    # Export approval + export job have been moved to a separate stage (Export_Stage)
