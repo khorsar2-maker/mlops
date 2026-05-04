@@ -15,7 +15,6 @@
     "scoring_data_validation": "scoring_data_validation_reports"
   },
   "experiment_name": "/Workspace/eda_dev_Projects/cdc_diab_health-experiment",
-  "LLM_function_path": "/Workspace/eda_dev_Projects/eda_cdc_diab_health_ml_databricks/src/inference/LLM_Component/LLMFunction",
   "artifact_path": "dbfs:/Volumes/cl_ds_dev/cdc_diab_health/Model_Artifacts",
   "feature_table": "cl_ds_dev.cdc_diab_health.final_engineered",
     "account": "CCF-PRIMARY",
