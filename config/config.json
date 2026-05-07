@@ -1,0 +1,99 @@
+{
+
+"main": {
+  "catalog": "cl_ds_dev",
+  "schema": "cdc_diab_health_main",
+  "env_nm":"wrk",
+  "model_name": "cdc_diab_health_xgboost",
+  "model_alias": "champion",
+  "volumes": {
+    "model_artifacts": "Model_Artifacts",
+    "ml_assets": "ml_assets",
+    "model_evaluation": "model_evaluation_reports",
+    "data_validation": "data_validation",
+    "files_to_join_artifacts": "files_to_join_artifacts",
+    "scoring_data_validation": "scoring_data_validation"
+  },
+  "experiment_name": "/eda_project/eda_cdc_diab_health_ml_databricks/cdc_diab_health-experiment",
+  "artifact_path": "dbfs:/Volumes/cl_ds_dev/cdc_diab_health_main/Model_Artifacts",
+  "ml_assets_path": "/Volumes/cl_ds_dev/cdc_diab_health_main/ml_assets/vector_assembler_pipeline/",
+  "feature_table": "cl_ds_dev.cdc_diab_health_main.final_engineered",
+  "LLM_function_path": "/Workspace/eda_project/eda_cdc_diab_health_ml_databricks/files/src/inference/LLM_Component/LLMFunction",
+  "tenant_id": "cf7ff65a-ced6-400c-9856-fcac58ff39e8",
+  "client_id": "3eb6fb75-6af1-4c51-a9f6-632255c950f1",
+  "account": "CCF-PRIMARY",
+  "user": "SVC_AZURE_DAAPPS_ALL",
+  "authenticator": "SNOWFLAKE_JWT",
+  "warehouse": "RPT_ANALYTICS_SM_WH",
+  "database": "TEAMS_DATA_SCIENCE_WRK",
+  "role": "US_CC_SNOW_DATA_SCIENCE_WORKSPACE_CONTRIBUTOR_ROLE",
+  "private_key_file": "/Volumes/admin-store/snowflake_connections/us_cc_snow_data_science_workspace_contributor_role/Encrypted_PEM_Private_Key.pem"
+  },
+
+
+
+"stage": {
+  "catalog": "cl_ds_stage",
+  "schema": "cdc_diab_health_stage",
+  "env_nm":"tst",
+  "model_name": "cdc_diab_health_xgboost",
+  "model_alias": "staging",
+  "volumes": {
+    "model_artifacts": "Model_Artifacts",
+    "ml_assets": "ml_assets",
+    "model_evaluation": "model_evaluation_reports",
+    "data_validation": "data_validation",
+    "files_to_join_artifacts": "files_to_join_artifacts",
+    "scoring_data_validation": "scoring_data_validation"
+    },
+  "experiment_name": "/eda_project/eda_cdc_diab_health_ml_databricks/cdc_diab_health-experiment",
+  "artifact_path": "dbfs:/Volumes/cl_ds_stage/cdc_diab_health/Model_Artifacts",
+  "feature_table": "cl_ds_stage.cdc_diab_health.final_engineered",
+  "ml_assets_path": "/Volumes/cl_ds_stage/cdc_diab_health/ml_assets/vector_assembler_pipeline/",
+  "LLM_function_path": "/Workspace/eda_project/eda_cdc_diab_health_ml_databricks/files/src/inference/LLM_Component/LLMFunction",
+  "tenant_id": "cf7ff65a-ced6-400c-9856-fcac58ff39e8",
+  "client_id": "3eb6fb75-6af1-4c51-a9f6-632255c950f1",
+  "account": "CCF-PRIMARY",
+  "user": "SVC_AIRFLOW_DATA_SCIENCE_TST",
+  "authenticator": "SNOWFLAKE_JWT",
+  "warehouse": "RPT_ANALYTICS_MD_WH",
+  "database": "TEAMS_DATA_SCIENCE_TST",
+  "role": "US_CC_SNOW_DATA_SCIENCE_TST_SERVICE_ROLE",
+  "private_key_file": "/Volumes/admin-store/snowflake_connections/us_cc_snow_data_science_tst_service_role/SVC_AIRFLOW_DATA_SCIENCE_TST.pem"
+  },
+
+
+
+
+  "prod": {
+    "catalog": "cl_ds_prod",
+    "schema": "cdc_diab_health_prod",
+    "env_nm":"prd",
+    "model_name": "cdc_diab_health_xgboost",
+    "model_alias": "production",
+    "volumes": {
+      "model_artifacts": "Model_Artifacts",
+      "ml_assets": "ml_assets",
+      "model_evaluation": "model_evaluation_reports",
+      "data_validation": "data_validation",
+      "files_to_join_artifacts": "files_to_join_artifacts",
+      "scoring_data_validation": "scoring_data_validation"
+    },
+    
+  "experiment_name": "/eda_project/eda_cdc_diab_health_ml_databricks/cdc_diab_health-experiment",
+  "artifact_path": "dbfs:/Volumes/cl_ds_prod/cdc_diab_health/Model_Artifacts",
+  "feature_table": "cl_ds_prod.cdc_diab_health.final_engineered",
+  "ml_assets_path": "/Volumes/cl_ds_prod/cdc_diab_health/ml_assets/vector_assembler_pipeline/vector_assembler_pipeline/sparkml",
+  "LLM_function_path": "/Workspace/eda_project/eda_cdc_diab_health_ml_databricks/files/src/inference/LLM_Component/LLMFunction",
+  "tenant_id": "cf7ff65a-ced6-400c-9856-fcac58ff39e8",
+  "client_id": "3eb6fb75-6af1-4c51-a9f6-632255c950f1",
+    "account": "CCF-PRIMARY",
+    "user": "SVC_AIRFLOW_DATA_SCIENCE_PRD",
+    "authenticator": "SNOWFLAKE_JWT",
+    "warehouse": "RPT_ANALYTICS_MD_WH",
+    "database": "TEAMS_DATA_SCIENCE_PRD",
+    "role": "US_CC_SNOW_DATA_SCIENCE_PRD_SERVICE_ROLE",
+    "private_key_file": "/Volumes/admin-store/snowflake_connections/us_cc_snow_data_science_prd_service_role/SVC_AIRFLOW_DATA_SCIENCE_PRD.pem"
+
+  }
+}
