@@ -31,7 +31,7 @@ resources:
       tasks:
         - task_key: task1_scoring_data_pull
           pipeline_task:
-            pipeline_id: ${resources.pipelines.pipeline_eda_cdc_diab_health_dev_daily_scoring_data_pull_ml_databricks_pipeline.id}
+            pipeline_id: ${resources.pipelines.pipeline_eda_cdc_diab_health_prod_daily_scoring_data_pull_ml_databricks_pipeline.id}
             full_refresh: true
           max_retries: 3
           min_retry_interval_millis: 3600000
@@ -108,8 +108,6 @@ resources:
               "Owner": "MLOps-Team"
               "Project_Name": "eda_cdc_health_diab_ml_databricks"
               "databricks_cost_center": "1003-1010-83145"
-            libraries:
-              - whl: ${workspace.file_path}/dist/eda_cdc_health_diab-0.1.0-py3-none-any.whl
       queue:
         enabled: true
       parameters:
