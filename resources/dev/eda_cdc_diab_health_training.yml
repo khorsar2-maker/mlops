@@ -188,8 +188,6 @@ resources:
               "Owner": "MLOps-Team"
               "Project_Name": "eda_cdc_diab_health_ml_databricks"
               "cost_center": "1003-1010-83145" 
-            libraries:
-              - whl: ${workspace.file_path}/dist/cdc_diab_health-0.1.0-py3-none-any.whl
       queue:
         enabled: true
       parameters:
