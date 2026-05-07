@@ -7,12 +7,14 @@ resources:
       configuration:
         APP_ENV: ${bundle.target}
         CONFIG_PATH: ${workspace.file_path}/config/config.json
+        target_catalog: ${var.target_catalog}
+        target_schema: ${var.target_schema}
       libraries:
         - notebook:
             path: ${workspace.file_path}/src/inference/data_scoring/data_scr 
       schema: ${var.target_schema}
-      photon: false
       catalog: ${var.target_catalog}
+      photon: false
       notifications:
         - email_recipients:
             - guptav7@ccf.org
