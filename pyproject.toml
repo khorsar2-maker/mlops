@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+
+[project]
+name = "CDC_DIAB_HEALTH     "
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+"databricks-feature-engineering",
+"xgboost",
+"mlflow",
+"pyspark",
+"scikit-learn",
+"numpy",
+"pandas",
+"matplotlib",
+"pyyaml"
+]
+
+
+[tool.setuptools.packages.find]
+where = ["src"]

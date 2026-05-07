@@ -18,7 +18,7 @@ pr:
 resources:
   pipelines:
     - pipeline: StageExport
-      source: eda_cdchealth_diab_ml_databricks   # build pipeline name
+      source: eda_cdc_health_diab_ml_databricks   # build pipeline name
       branch: stage
       trigger: none
 
@@ -27,7 +27,7 @@ variables:
   PYTHON_VERSION: '3.10'
   ARTIFACT_NAME: 'wheel'
   BUNDLE_CONFIG_PROD: 'databricks_prod.yml'
-  DATABRICKS_PROMOTION_JOB_NAME: 'eda_cdchealth_diab_ml_databricks_model_movement'
+  DATABRICKS_PROMOTION_JOB_NAME: 'eda_cdc_health_diab_ml_databricks_model_movement'
 
   #-----------------------------------
   # 3) BUILD Wheel
