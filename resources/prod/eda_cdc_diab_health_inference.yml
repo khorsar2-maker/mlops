@@ -1,0 +1,121 @@
+resources:
+  jobs:
+    eda_cdc_health_diab_ml_databricks_Inference:
+      name: eda_cdc_health_diab_ml_databricks_Inference
+      run_as:
+        service_principal_name: e8c65e52-56ed-4fdc-a769-3337cacd3c12
+      permissions:
+        - service_principal_name: e8c65e52-56ed-4fdc-a769-3337cacd3c12
+          level: CAN_MANAGE
+        - group_name: GS-CC-Azure-MLOps
+          level: CAN_MANAGE
+        - group_name: GS-CC-Azure-Data-Science
+          level: CAN_VIEW
+        - user_name: guptav7@ccf.org
+          level: CAN_MANAGE
+        - user_name: HUM5@ccf.org
+          level: CAN_MANAGE
+      email_notifications:
+        on_start:
+          - guptav7@ccf.org
+          - hum5@ccf.org
+#          - 
+        on_success:
+          - guptav7@ccf.org
+          - hum5@ccf.org
+#          - 
+        on_failure:
+          - guptav7@ccf.org
+          - hum5@ccf.org
+#          - 
+      tasks:
+        - task_key: task1_scoring_data_pull
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.pipeline_eda_cdc_diab_health_dev_daily_scoring_data_pull_ml_databricks_pipeline.id}
+            full_refresh: true
+          max_retries: 3
+          min_retry_interval_millis: 3600000
+          email_notifications:
+            on_start:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              -
+            on_success:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              - 
+            on_failure:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              - 
+        - task_key: task2_model_scoring
+          depends_on:
+            - task_key: task1_scoring_data_pull
+          libraries:
+            - whl: ${workspace.file_path}/dist/eda_cdc_health_diab-0.1.0-py3-none-any.whl
+          notebook_task:
+            notebook_path: ${workspace.file_path}/src/inference/model_scoring/model_scoring
+            base_parameters:
+              APP_ENV: ${bundle.target}
+              CONFIG_PATH: ${workspace.file_path}/config/config.json
+            source: WORKSPACE
+          job_cluster_key: eda_cdc_health_diab_task3_cluster
+          max_retries: 3
+          min_retry_interval_millis: 3600000
+          email_notifications:
+            on_start:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              - 
+            on_success:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              - 
+            on_failure:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              - 
+            
+      job_clusters:
+        - job_cluster_key: eda_cdc_health_diab_task3_cluster
+          new_cluster:
+            policy_id: 0014E231CF6C0A7F
+            spark_version: 16.4.x-cpu-ml-scala2.13
+            azure_attributes:
+              first_on_demand: 1
+              availability: SPOT_WITH_FALLBACK_AZURE
+              spot_bid_max_price: -1
+            node_type_id: Standard_E8d_v4
+            driver_node_type_id: Standard_E16ds_v4
+            enable_elastic_disk: true
+            data_security_mode: SINGLE_USER
+            runtime_engine: STANDARD
+            spark_conf:
+              spark.serializer: org.apache.spark.serializer.KryoSerializer
+              spark.driver.maxResultSize: "0"
+              spark.kryoserializer.buffer.max: "2000M"
+              spark.databricks.delta.preview.enabled: "true"
+              spark.sql.session.timeZone: America/New_York
+              target_catalog: ${var.target_catalog}
+              target_schema: ${var.target_schema}
+            spark_env_vars:
+              PYSPARK_PYTHON: /databricks/python3/bin/python3
+            autoscale:
+              min_workers: 2
+              max_workers: 25
+            custom_tags:
+              "Environment": "${bundle.target}"
+              "Owner": "MLOps-Team"
+              "Project_Name": "eda_cdc_health_diab_ml_databricks"
+              "databricks_cost_center": "1003-1010-83145"
+            libraries:
+              - whl: ${workspace.file_path}/dist/eda_cdc_health_diab-0.1.0-py3-none-any.whl
+      queue:
+        enabled: true
+      parameters:
+        - name: APP_ENV
+          default: ${bundle.target}
+        - name: CONFIG_PATH
+          default: ${workspace.file_path}/config/config.json
+      performance_target: PERFORMANCE_OPTIMIZED
+
