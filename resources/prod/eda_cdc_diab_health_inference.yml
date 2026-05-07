@@ -31,7 +31,7 @@ resources:
       tasks:
         - task_key: task1_scoring_data_pull
           pipeline_task:
-            pipeline_id: ${resources.pipelines.pipeline_eda_cdc_diab_health_dev_daily_scoring_data_pull_ml_databricks_pipeline.id}
+            pipeline_id: ${resources.pipelines.pipeline_eda_cdc_diab_health_prod_daily_scoring_data_pull_ml_databricks_pipeline.id}
             full_refresh: true
           max_retries: 3
           min_retry_interval_millis: 3600000
