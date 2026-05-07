@@ -31,9 +31,9 @@ targets:
       target_catalog: cl_ds_prod
       target_schema: cdc_diab_health_prod
     run_as: 
-      service_principal_name: ####
+      service_principal_name: f7ecbfce-f9fc-4ca2-9b0e-8bad7e6d4671
     permissions:
-      - service_principal_name: ####
+      - service_principal_name: f7ecbfce-f9fc-4ca2-9b0e-8bad7e6d4671
         level: CAN_MANAGE
       - group_name: GS-CC-Azure-MLOps
         level: CAN_MANAGE
