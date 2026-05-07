@@ -33,7 +33,7 @@ targets:
     variables:
       target_catalog: cl_ds_dev
       target_schema: cdc_diab_health_main
-    run_as:
+    run_as: 
       service_principal_name: e8c65e52-56ed-4fdc-a769-3337cacd3c12
     permissions:
       - service_principal_name: e8c65e52-56ed-4fdc-a769-3337cacd3c12
