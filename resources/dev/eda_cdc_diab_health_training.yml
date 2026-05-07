@@ -178,6 +178,8 @@ resources:
               spark.kryoserializer.buffer.max: "2000M"
               spark.databricks.delta.preview.enabled: "true"
               spark.sql.session.timeZone: America/New_York
+              target_catalog: ${var.target_catalog}
+              target_schema: ${var.target_schema}
             spark_env_vars:
               PYSPARK_PYTHON: /databricks/python3/bin/python3
             autoscale:
