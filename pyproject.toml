@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 
 [project]
-name = "CDC_DIAB_HEALTH     "
+name = "CDC_DIAB_HEALTH"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
