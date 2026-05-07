@@ -31,9 +31,9 @@ targets:
       target_catalog: cl_ds_stage
       target_schema: cdc_diab_health_stage
     run_as:
-      service_principal_name: #######
+      service_principal_name: 686564ef-8f67-4df3-b00c-6408bea5448c
     permissions:
-      - service_principal_name: ######
+      - service_principal_name: 686564ef-8f67-4df3-b00c-6408bea5448c
         level: CAN_MANAGE
       - group_name: GS-CC-Azure-MLOps
         level: CAN_MANAGE
