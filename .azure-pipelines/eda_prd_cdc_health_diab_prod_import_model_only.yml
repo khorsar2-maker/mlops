@@ -11,7 +11,7 @@ schedules:
 resources:
   pipelines:
     - pipeline: StagePipeline
-      source: STAGE_MODEL_EXPORT_PIPELINE   # <-- your stage pipeline name
+      source: eda_cdc_health_diab_stage_export_modelstage_only
       trigger: none
 
 stages:
