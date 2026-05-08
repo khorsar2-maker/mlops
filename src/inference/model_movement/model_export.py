@@ -171,40 +171,17 @@ def main():
 
         print(f"Found artifact: {artifact_path}")
 
-        # ---------------------------------------------
-        # DETECT MODEL
-        # ---------------------------------------------
-        if (
-            artifact_path.startswith("final_model_")
-            or artifact_path == "model"
-            or lower_path.endswith("mlmodel")
-            or "model" in lower_path
-        ):
+        # -------------------------
+        # STRICT MODEL MATCH ONLY
+        # -------------------------
+        if artifact_path == "model":
+            model_uri = f"runs:/{run_id}/model"
 
-            # Prefer top-level model directory
-            if artifact_path == "model":
-
-                model_uri = (
-                    f"runs:/{run_id}/model"
-                )
-
-            else:
-
-                model_uri = (
-                    f"runs:/{run_id}/{artifact_path}"
-                )
-
-        # ---------------------------------------------
-        # DETECT ENCODING CSV FILES
-        # ---------------------------------------------
-        if (
-            lower_path.endswith(".csv")
-            or "encoding" in lower_path
-        ):
-
-            encoding_artifacts.append(
-                artifact_path
-            )
+        # -------------------------
+        # Encoding artifacts ONLY
+        # -------------------------
+        elif "encoding" in lower_path or lower_path.endswith(".csv"):
+            encoding_artifacts.append(artifact_path)
 
     # -----------------------------------------------------
     # VALIDATE MODEL FOUND
