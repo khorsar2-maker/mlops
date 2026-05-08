@@ -12,7 +12,7 @@ variables:
   target_catalog: 
     default: cl_ds_prod
   target_schema:  
-    default: cdc_diab_health_prod
+    default: cdc_diab_health
 
 sync:
   include:
@@ -29,7 +29,7 @@ targets:
       root_path: /eda_project/${bundle.name}
     variables:
       target_catalog: cl_ds_prod
-      target_schema: cdc_diab_health_prod
+      target_schema: cdc_diab_health
     run_as: 
       service_principal_name: f7ecbfce-f9fc-4ca2-9b0e-8bad7e6d4671
     permissions:
