@@ -1,7 +1,7 @@
 trigger: none
 
 schedules:
-  - cron: "0 2 * * 1"   # every Monday 2 AM UTC (weekly)
+  - cron: "0 2 * * 1"   # weekly (Monday 2 AM UTC)
     displayName: Weekly Prod Deployment
     branches:
       include:
@@ -11,42 +11,47 @@ schedules:
 resources:
   pipelines:
     - pipeline: StagePipeline
-      source: eda_cdc_health_diab_stage_export_modelstage_only
-      trigger: none   # we only use latest successful run, not auto-trigger
+      source: STAGE_MODEL_EXPORT_PIPELINE   # <-- your stage pipeline name
+      trigger: none
 
 stages:
 
-# ---------------------------------------------------------
-# STAGE 1: DOWNLOAD ARTIFACT FROM STAGE PIPELINE
-# ---------------------------------------------------------
+# =========================================================
+# STAGE 1: DOWNLOAD STAGE ARTIFACT (FORCED PATH)
+# =========================================================
 - stage: FetchStageArtifacts
-  displayName: "Fetch Latest Stage Model Artifact"
+  displayName: "Fetch Stage Model Artifact"
+
   jobs:
-    - job: DownloadArtifacts
+    - job: Download
       pool:
         vmImage: ubuntu-latest
 
       steps:
         - checkout: none
 
+        # IMPORTANT FIX: FORCE DOWNLOAD PATH
         - download: StagePipeline
           artifact: stage_model_artifact
+          path: $(Pipeline.Workspace)/stage_model_artifact
 
         - script: |
-            echo "Listing downloaded artifacts..."
-            ls -R $(Pipeline.Workspace)/StagePipeline/
-          displayName: "Verify downloaded artifacts"
+            echo "=================================================="
+            echo "VERIFYING ARTIFACT DOWNLOAD"
+            echo "=================================================="
+            ls -R $(Pipeline.Workspace)/stage_model_artifact
+          displayName: "Verify Artifact"
 
 
-# ---------------------------------------------------------
+# =========================================================
 # STAGE 2: PROD DEPLOYMENT (MLFLOW LOGGING)
-# ---------------------------------------------------------
+# =========================================================
 - stage: DeployToProdMLflow
   displayName: "Deploy Model to PROD MLflow"
   dependsOn: FetchStageArtifacts
 
   variables:
-    - group: sp_cdc_diab_health_prod   # contains host, token, client id/secret
+    - group: DATABRICKS_PROD
 
   jobs:
     - job: Deploy
@@ -81,64 +86,42 @@ stages:
             EOF
 
             echo "=================================================="
-                echo "Listing Pipeline Workspace (DEBUG)"
-                echo "=================================================="
-                ls -R $(Pipeline.Workspace)
-
-                echo "=================================================="
-                echo "Locating stage_model_artifact directory"
-                echo "=================================================="
-
-                # --------------------------------------------------
-                # SAFE ARTIFACT RESOLUTION (FIXED VERSION)
-                # --------------------------------------------------
-
-                ARTIFACT_DIR="$(Pipeline.Workspace)/StagePipeline/stage_model_artifact"
-
-                if [ ! -d "$ARTIFACT_DIR" ]; then
-                    echo "Primary path not found, trying fallback..."
-
-                    ARTIFACT_DIR="$(Pipeline.Workspace)/stage_model_artifact"
-
-                    if [ ! -d "$ARTIFACT_DIR" ]; then
-
-                        echo "Trying deep search fallback..."
-
-                        ARTIFACT_DIR=$(find $(Pipeline.Workspace) -type d -name "stage_model_artifact" | head -n 1)
-
-                        if [ -z "$ARTIFACT_DIR" ]; then
-                            echo "ERROR: stage_model_artifact not found anywhere in workspace"
-                            exit 1
-                        fi
-                    fi
-                fi
-
+            echo "USING FORCED ARTIFACT PATH (NO FIND REQUIRED)"
             echo "=================================================="
-            echo "Using artifact directory:"
+
+            ARTIFACT_DIR="$(Pipeline.Workspace)/stage_model_artifact"
+
+            if [ ! -d "$ARTIFACT_DIR" ]; then
+              echo "ERROR: Artifact directory not found at expected path"
+              echo "Workspace dump:"
+              ls -R $(Pipeline.Workspace)
+              exit 1
+            fi
+
+            echo "Artifact directory:"
             echo "$ARTIFACT_DIR"
+
             echo "=================================================="
-
-            echo "Running PROD MLflow deployment..."
-
+            echo "Running PROD MLflow Deployment"
+            echo "=================================================="
 
             python src/inference/model_movement/model_import.py \
               --artifact-dir "$ARTIFACT_DIR" \
               --config-file config/config.json \
               --env prod
 
-          displayName: "Run PROD MLflow Deployment Script"
-
+          displayName: "Run PROD MLflow Deployment"
           env:
             DATABRICKS_HOST: $(DATABRICKS_HOST)
             DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
             DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)
 
 
-# ---------------------------------------------------------
-# STAGE 3: FINAL CONFIRMATION
-# ---------------------------------------------------------
+# =========================================================
+# STAGE 3: SUMMARY
+# =========================================================
 - stage: PostDeployment
-  displayName: "Post Deployment Summary"
+  displayName: "Deployment Summary"
   dependsOn: DeployToProdMLflow
 
   jobs:
@@ -148,10 +131,9 @@ stages:
 
       steps:
         - script: |
-            echo "==================================="
-            echo "PRODUCTION DEPLOYMENT COMPLETE"
-            echo "Model successfully logged to MLflow"
-            echo "Weekly deployment cycle finished"
-            echo "==================================="
-          displayName: "Deployment Summary"
-
+            echo "=============================================="
+            echo "PRODUCTION DEPLOYMENT SUCCESSFUL"
+            echo "Model logged to MLflow PROD experiment"
+            echo "Weekly deployment completed"
+            echo "=============================================="
+          displayName: "Summary"
