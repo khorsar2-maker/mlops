@@ -52,7 +52,7 @@ resources:
           depends_on:
             - task_key: task1_scoring_data_pull
           libraries:
-            - whl: ${workspace.file_path}/dist/eda_cdc_health_diab-0.1.0-py3-none-any.whl
+            - whl: ${workspace.file_path}/dist/cdc_diab_health-0.1.0-py3-none-any.whl
           notebook_task:
             notebook_path: ${workspace.file_path}/src/inference/model_scoring/model_scoring
             base_parameters:
