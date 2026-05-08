@@ -1,0 +1,128 @@
+trigger: none
+
+schedules:
+  - cron: "0 2 * * 1"   # every Monday 2 AM UTC (weekly)
+    displayName: Weekly Prod Deployment
+    branches:
+      include:
+        - main
+    always: true
+
+resources:
+  pipelines:
+    - pipeline: StagePipeline
+      source: eda_cdc_health_diab_stage_export_modelstage_only
+      trigger: none   # we only use latest successful run, not auto-trigger
+
+stages:
+
+# ---------------------------------------------------------
+# STAGE 1: DOWNLOAD ARTIFACT FROM STAGE PIPELINE
+# ---------------------------------------------------------
+- stage: FetchStageArtifacts
+  displayName: "Fetch Latest Stage Model Artifact"
+  jobs:
+    - job: DownloadArtifacts
+      pool:
+        vmImage: ubuntu-latest
+
+      steps:
+        - checkout: none
+
+        - download: StagePipeline
+          artifact: stage_model_artifact
+
+        - script: |
+            echo "Listing downloaded artifacts..."
+            ls -R $(Pipeline.Workspace)/StagePipeline/
+          displayName: "Verify downloaded artifacts"
+
+
+# ---------------------------------------------------------
+# STAGE 2: PROD DEPLOYMENT (MLFLOW LOGGING)
+# ---------------------------------------------------------
+- stage: DeployToProdMLflow
+  displayName: "Deploy Model to PROD MLflow"
+  dependsOn: FetchStageArtifacts
+
+  variables:
+    - group: sp_cdc_diab_health_prod   # contains host, token, client id/secret
+
+  jobs:
+    - job: Deploy
+      pool:
+        vmImage: ubuntu-latest
+
+      steps:
+        - checkout: self
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: "3.10"
+
+        - script: |
+            set -euxo pipefail
+
+            echo "Installing dependencies..."
+            python -m pip install --upgrade pip
+            pip install mlflow databricks-cli
+
+            echo "Installing Databricks CLI..."
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+            echo "Configuring Databricks auth..."
+            mkdir -p ~/.databricks
+
+            cat > ~/.databrickscfg <<EOF
+            [PROD]
+            host = ${DATABRICKS_HOST}
+            client_id = ${DATABRICKS_CLIENT_ID}
+            client_secret = ${DATABRICKS_CLIENT_SECRET}
+            EOF
+
+            echo "Locating Stage artifact root..."
+            ARTIFACT_DIR=$(find $(Pipeline.Workspace)/StagePipeline -type d -name "stage_model_artifact" | head -n 1)
+
+            if [ -z "$ARTIFACT_DIR" ]; then
+              echo "ERROR: stage_model_artifact not found"
+              exit 1
+            fi
+
+            echo "Artifact directory: $ARTIFACT_DIR"
+
+            echo "Running PROD MLflow deployment..."
+
+            python src/inference/model_movement/model_import.py \
+              --artifact-dir "$ARTIFACT_DIR" \
+              --config-file config/config.json \
+              --env prod
+
+          displayName: "Run PROD MLflow Deployment Script"
+
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)
+
+
+# ---------------------------------------------------------
+# STAGE 3: FINAL CONFIRMATION
+# ---------------------------------------------------------
+- stage: PostDeployment
+  displayName: "Post Deployment Summary"
+  dependsOn: DeployToProdMLflow
+
+  jobs:
+    - job: Summary
+      pool:
+        vmImage: ubuntu-latest
+
+      steps:
+        - script: |
+            echo "==================================="
+            echo "PRODUCTION DEPLOYMENT COMPLETE"
+            echo "Model successfully logged to MLflow"
+            echo "Weekly deployment cycle finished"
+            echo "==================================="
+          displayName: "Deployment Summary"
+
