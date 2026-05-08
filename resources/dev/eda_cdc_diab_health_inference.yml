@@ -47,8 +47,35 @@ resources:
             on_failure:
               - guptav7@ccf.org
               - hum5@ccf.org
+
+        - task_key: task2_scoring_data_check
+          depends_on:
+            - task_key: task1_scoring_data_pull
+          libraries:
+            - whl: ${workspace.file_path}/dist/cdc_diab_health-0.1.0-py3-none-any.whl
+          notebook_task:
+            notebook_path: ${workspace.file_path}/src/inference/data_scoring/scoring_data_validation
+            base_parameters:
+              APP_ENV: ${bundle.target}
+              CONFIG_PATH: ${workspace.file_path}/config/config.json
+            source: WORKSPACE
+          job_cluster_key: eda_cdc_health_diab_task3_cluster
+          max_retries: 3
+          min_retry_interval_millis: 3600000
+          email_notifications:
+            on_start:
+              - guptav7@ccf.org
+              - hum5@ccf.org
 #              - 
-        - task_key: task2_model_scoring
+            on_success:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              - 
+            on_failure:
+              - guptav7@ccf.org
+              - hum5@ccf.org
+#              - 
+        - task_key: task3_model_scoring
           depends_on:
             - task_key: task1_scoring_data_pull
           libraries:

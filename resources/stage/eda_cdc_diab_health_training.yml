@@ -178,6 +178,8 @@ resources:
               spark.kryoserializer.buffer.max: "2000M"
               spark.databricks.delta.preview.enabled: "true"
               spark.sql.session.timeZone: America/New_York
+              target_catalog: ${var.target_catalog}
+              target_schema: ${var.target_schema}
             spark_env_vars:
               PYSPARK_PYTHON: /databricks/python3/bin/python3
             autoscale:
@@ -188,8 +190,6 @@ resources:
               "Owner": "MLOps-Team"
               "Project_Name": "eda_cdc_diab_health_ml_databricks"
               "cost_center": "1003-1010-83145" 
-            libraries:
-              - whl: ${workspace.file_path}/dist/cdc_diab_health-0.1.0-py3-none-any.whl
       queue:
         enabled: true
       parameters:

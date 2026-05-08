@@ -7,20 +7,8 @@ resources:
       configuration:
         APP_ENV: ${bundle.target}
         CONFIG_PATH: ${workspace.file_path}/config/config.json
-      clusters:
-        - label: default
-          policy_id: 0014E231CF6C0A7F
-          node_type_id: Standard_E8d_v4
-          driver_node_type_id: Standard_E16ds_v4
-          custom_tags:
-            Environment: ${bundle.target}
-            Owner: MLOps-Team
-            Project_Name: eda_cdc_diab_health_ml_databricks
-            databricks_cost_center: 1003-1010-83145
-          autoscale:
-            min_workers: 2
-            max_workers: 25
-            mode: ENHANCED
+        target_catalog: ${var.target_catalog}
+        target_schema: ${var.target_schema}
       libraries:
         - notebook:
             path: ${workspace.file_path}/src/inference/data_scoring/data_scr 
@@ -36,7 +24,7 @@ resources:
             - on-update-failure
             - on-update-fatal-failure
             - on-flow-failure
-      serverless: false
+      serverless: True
       edition: ADVANCED
       root_path: ${workspace.file_path}/src/inference/data_scoring
       permissions:
