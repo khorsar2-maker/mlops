@@ -194,7 +194,7 @@ stages:
       displayName: Export Stage model artifacts
       dependsOn: StageExportApproval
       variables:
-        - group: sp_cdc_diab_health_stage
+        - group: DATABRICKS_STAGING
       pool:
         vmImage: ubuntu-latest
       steps:
