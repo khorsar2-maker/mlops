@@ -5,16 +5,15 @@ trigger: none
 variables:
   - group: sp_cdc_diab_health_stage
 
-# Scheduled pipeline run: weekly export for stage branch (Thursday 08:00 America/New_York)
+# Scheduled pipeline run: daily export for stage branch (08:00 America/New_York)
 schedules:
-  - cron: "0 8 * * *"
-    displayName: "Daily Export (Stage) - 08:00 America/New_York"
+  - cron: "0 12 * * *"
+    displayName: "Daily Export (Stage) - 08:00 ET"
     branches:
       include:
         - stage
     always: true
-    timezone: "America/New_York"
-
+  
 pool:
   vmImage: 'ubuntu-latest'
 
