@@ -80,17 +80,46 @@ stages:
             client_secret = ${DATABRICKS_CLIENT_SECRET}
             EOF
 
-            echo "Locating Stage artifact root..."
-            ARTIFACT_DIR=$(find $(Pipeline.Workspace)/StagePipeline -type d -name "stage_model_artifact" | head -n 1)
+            echo "=================================================="
+                echo "Listing Pipeline Workspace (DEBUG)"
+                echo "=================================================="
+                ls -R $(Pipeline.Workspace)
 
-            if [ -z "$ARTIFACT_DIR" ]; then
-              echo "ERROR: stage_model_artifact not found"
-              exit 1
-            fi
+                echo "=================================================="
+                echo "Locating stage_model_artifact directory"
+                echo "=================================================="
 
-            echo "Artifact directory: $ARTIFACT_DIR"
+                # --------------------------------------------------
+                # SAFE ARTIFACT RESOLUTION (FIXED VERSION)
+                # --------------------------------------------------
+
+                ARTIFACT_DIR="$(Pipeline.Workspace)/StagePipeline/stage_model_artifact"
+
+                if [ ! -d "$ARTIFACT_DIR" ]; then
+                    echo "Primary path not found, trying fallback..."
+
+                    ARTIFACT_DIR="$(Pipeline.Workspace)/stage_model_artifact"
+
+                    if [ ! -d "$ARTIFACT_DIR" ]; then
+
+                        echo "Trying deep search fallback..."
+
+                        ARTIFACT_DIR=$(find $(Pipeline.Workspace) -type d -name "stage_model_artifact" | head -n 1)
+
+                        if [ -z "$ARTIFACT_DIR" ]; then
+                            echo "ERROR: stage_model_artifact not found anywhere in workspace"
+                            exit 1
+                        fi
+                    fi
+                fi
+
+            echo "=================================================="
+            echo "Using artifact directory:"
+            echo "$ARTIFACT_DIR"
+            echo "=================================================="
 
             echo "Running PROD MLflow deployment..."
+
 
             python src/inference/model_movement/model_import.py \
               --artifact-dir "$ARTIFACT_DIR" \
