@@ -34,7 +34,7 @@
 
 "stage": {
   "catalog": "cl_ds_stage",
-  "schema": "cdc_diab_health_stage",
+  "schema": "cdc_diab_health",
   "env_nm":"tst",
   "model_name": "cdc_diab_health_xgboost",
   "model_alias": "staging",
@@ -67,7 +67,7 @@
 
   "prod": {
     "catalog": "cl_ds_prod",
-    "schema": "cdc_diab_health_prod",
+    "schema": "cdc_diab_health",
     "env_nm":"prd",
     "model_name": "cdc_diab_health_xgboost",
     "model_alias": "production",
