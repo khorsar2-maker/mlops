@@ -270,7 +270,7 @@ You are a data scientist tasked with updating the project. For this exercise, yo
     now the project is cloned to your local and ready to use, 
     
     > **Note:**
-    > -Make sure you goes to your own branch in VS Code, all local modification happens to your own branch
+    > - Make sure you goes to your own branch in VS Code, all local modification happens to your own branch
 
     to verify your connection, `git pull` to test if your code is up to date with remote and git 
                                `git status` to check your current branch and remote 
@@ -289,9 +289,11 @@ You are a data scientist tasked with updating the project. For this exercise, yo
       ```python
       "valid_Age": "(Age BETWEEN 5 AND 13)", 
       ```
+
     > **Note:**
-    > -you can freely change on any feature rule, but make sure only change rules and modify in this data pull notebook because it's multi people work, try avoild confict such as changes cause to schema mismatches tec....change any rules is safe, it's just raw data filtering.
-    > -Data set reference link: https://archive.ics.uci.edu/dataset/891/cdc+diabetes+health+indicators
+    > - You can freely change any feature rule, but make sure to only modify rules in this data pull notebook. Since multiple people work on this project, avoid changes that could cause schema mismatches or conflicts—changing rules is safe, as it only affects raw data filtering.
+    > 
+    > - Data set reference: [CDC Diabetes Health Indicators](https://archive.ics.uci.edu/dataset/891/cdc+diabetes+health+indicators)
 
 4. **Save the Notebook**
     - Make sure to save your changes in VS Code.
@@ -334,10 +336,11 @@ You are a data scientist tasked with updating the project. For this exercise, yo
     - Then go to Job and Pipeline UI, you will find your job for this project anything job or pipeline include `cdc_diab_health` and run as `SP_cdc_diab_health_main` belongs to this project in dev workspace.
     - Run the job, check the out put, make sure everything is as desired
 
-11.  **Create Pull Request to Stage ***
+11.  **Create Pull Request to Stage**
     - Once everything in main is as desired, go back to Azure devops repeate the pull request similar to make a PR to merge changes to main, this time Merge changes from main to stage, and think of what's the next step! 
     - After stage jobs fully done, then start the PR in Azure, this time merge stage to prod, and think of what's the next steps!
 
-    > **Hint**
-    > -check ### 1.6 What Happens When You Push to Git Branches to see the workflow you can follow.
+
+    > **Hint:**
+    > - Check **Section 1.6: What Happens When You Push to Git Branches** to see the workflow you can follow.
 
