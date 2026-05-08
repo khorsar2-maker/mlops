@@ -8,19 +8,22 @@ schedules:
         - main
     always: true
 
+# =========================================================
+# LINK TO STAGE PIPELINE (IMPORTANT FIX)
+# =========================================================
 resources:
   pipelines:
-    - pipeline: StagePipeline
-      source: eda_cdc_health_diab_stage_export_modelstage_only   # <-- your stage pipeline name
+    - pipeline: stage   # alias used in download step
+      source: eda_cdc_health_diab_stage_export_modelstage_only
       trigger: none
 
 stages:
 
 # =========================================================
-# 1. DOWNLOAD STAGE ARTIFACT (CORRECT & STABLE)
+# STAGE 1: DOWNLOAD ARTIFACT FROM STAGE PIPELINE
 # =========================================================
-- stage: FetchStageArtifacts
-  displayName: "Fetch Stage Artifact"
+- stage: FetchStageArtifact
+  displayName: "Fetch Stage Model Artifact"
 
   jobs:
     - job: Download
@@ -30,35 +33,28 @@ stages:
       steps:
         - checkout: none
 
-        # ✅ CORRECT TASK (NO buildType, NO latest, NO errors)
-        - task: DownloadPipelineArtifact@2
-          inputs:
-            buildType: "specific"
-            project: "$(System.TeamProject)"
-            pipeline: "eda_cdc_health_diab_stage_export_modelstage_only"
-            runVersion: "latestFromBranch"
-            branchName: "stage"
-            artifact: "stage_model_artifact"
-            targetPath: "$(Pipeline.Workspace)/stage_model_artifact"
-          displayName: "Download Stage Artifact"
+        # ✅ CORRECT AND ONLY SAFE WAY
+        - download: stage
+          artifact: stage_model_artifact
+          path: $(Pipeline.Workspace)/stage_model_artifact
 
         - script: |
             echo "=================================================="
-            echo "VERIFYING ARTIFACT DOWNLOAD"
+            echo "VERIFYING DOWNLOADED ARTIFACT"
             echo "=================================================="
             ls -R $(Pipeline.Workspace)/stage_model_artifact
           displayName: "Validate Artifact"
 
 
 # =========================================================
-# 2. PROD DEPLOYMENT (MLFLOW LOGGING)
+# STAGE 2: PROD MLFLOW DEPLOYMENT
 # =========================================================
 - stage: DeployToProdMLflow
-  displayName: "Deploy to PROD MLflow"
-  dependsOn: FetchStageArtifacts
+  displayName: "Deploy Model to PROD MLflow"
+  dependsOn: FetchStageArtifact
 
   variables:
-    - group: sp_cdc_diab_health_prod
+    - group: sp_cdc_diab_health_stage   # change if needed
 
   jobs:
     - job: Deploy
@@ -89,18 +85,17 @@ stages:
             [PROD]
             host = ${DATABRICKS_HOST}
             client_id = ${DATABRICKS_CLIENT_ID}
-            client_secret = ${DATABRICKS_CLIENT_SECRET}
+            client_secret = ${DATABRICKS_SECRET_ID}
             EOF
 
             echo "=================================================="
-            echo "USING FIXED ARTIFACT PATH"
+            echo "USING STAGE ARTIFACTS"
             echo "=================================================="
 
             ARTIFACT_DIR="$(Pipeline.Workspace)/stage_model_artifact"
 
             if [ ! -d "$ARTIFACT_DIR" ]; then
               echo "ERROR: Artifact directory not found"
-              echo "Workspace dump:"
               ls -R $(Pipeline.Workspace)
               exit 1
             fi
@@ -109,10 +104,10 @@ stages:
             echo "$ARTIFACT_DIR"
 
             echo "=================================================="
-            echo "Running MLflow deployment"
+            echo "RUNNING PROD MLFLOW DEPLOYMENT"
             echo "=================================================="
 
-            python src/inference/model_movement/deploy_to_production.py \
+            python src/inference/model_movement/model_import.py \
               --artifact-dir "$ARTIFACT_DIR" \
               --config-file config/config.json \
               --env prod
@@ -121,11 +116,11 @@ stages:
           env:
             DATABRICKS_HOST: $(DATABRICKS_HOST)
             DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
-            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)
+            DATABRICKS_SECRET_ID: $(DATABRICKS_SECRET_ID)
 
 
 # =========================================================
-# 3. SUMMARY
+# STAGE 3: SUMMARY
 # =========================================================
 - stage: PostDeployment
   displayName: "Deployment Summary"
@@ -140,7 +135,7 @@ stages:
         - script: |
             echo "=============================================="
             echo "PRODUCTION DEPLOYMENT SUCCESSFUL"
-            echo "Model logged to PROD MLflow"
+            echo "Model successfully deployed to MLflow PROD"
             echo "Weekly pipeline completed"
             echo "=============================================="
           displayName: "Summary"
