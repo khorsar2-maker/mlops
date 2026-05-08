@@ -7,8 +7,8 @@ variables:
 
 # Scheduled pipeline run: weekly export for stage branch (Thursday 08:00 America/New_York)
 schedules:
-  - cron: "0 8 * * 4"
-    displayName: "Weekly Export (Stage) - Thu 08:00 America/New_York"
+  - cron: "0 8 * * *"
+    displayName: "Daily Export (Stage) - 08:00 America/New_York"
     branches:
       include:
         - stage
