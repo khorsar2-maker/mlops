@@ -1,23 +1,26 @@
 trigger: none
 
 schedules:
-  - cron: "0 2 * * 1"   # weekly (Monday 2 AM UTC)
+  - cron: "0 2 * * 1"   # every Monday 2 AM UTC
     displayName: Weekly Prod Deployment
     branches:
       include:
         - main
     always: true
 
+# =========================================================
+# LINK STAGE PIPELINE OUTPUT
+# =========================================================
 resources:
   pipelines:
     - pipeline: StagePipeline
-      source: eda_cdc_health_diab_stage_export_modelstage_only
+      source: eda_cdc_health_diab_stage_export_modelstage_only   # <-- your STAGE pipeline name
       trigger: none
 
 stages:
 
 # =========================================================
-# STAGE 1: DOWNLOAD STAGE ARTIFACT (FORCED PATH)
+# STAGE 1: DOWNLOAD STAGE ARTIFACT (FIXED)
 # =========================================================
 - stage: FetchStageArtifacts
   displayName: "Fetch Stage Model Artifact"
@@ -30,17 +33,20 @@ stages:
       steps:
         - checkout: none
 
-        # IMPORTANT FIX: FORCE DOWNLOAD PATH
-        - download: StagePipeline
-          artifact: stage_model_artifact
-          path: $(Pipeline.Workspace)/stage_model_artifact
+        # ✅ CORRECT WAY (NO "path" IN download: TASK)
+        - task: DownloadPipelineArtifact@2
+          inputs:
+            buildType: "latest"
+            artifact: "stage_model_artifact"
+            targetPath: "$(Pipeline.Workspace)/stage_model_artifact"
+          displayName: "Download Stage Artifact"
 
         - script: |
             echo "=================================================="
-            echo "VERIFYING ARTIFACT DOWNLOAD"
+            echo "VERIFYING DOWNLOADED ARTIFACT"
             echo "=================================================="
             ls -R $(Pipeline.Workspace)/stage_model_artifact
-          displayName: "Verify Artifact"
+          displayName: "Validate Artifact"
 
 
 # =========================================================
@@ -51,7 +57,7 @@ stages:
   dependsOn: FetchStageArtifacts
 
   variables:
-    - group: DATABRICKS_PROD
+    - group: sp_cdc_diab_health_prod
 
   jobs:
     - job: Deploy
@@ -75,7 +81,7 @@ stages:
             echo "Installing Databricks CLI..."
             curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
 
-            echo "Configuring Databricks auth..."
+            echo "Configuring Databricks authentication..."
             mkdir -p ~/.databricks
 
             cat > ~/.databrickscfg <<EOF
@@ -86,19 +92,19 @@ stages:
             EOF
 
             echo "=================================================="
-            echo "USING FORCED ARTIFACT PATH (NO FIND REQUIRED)"
+            echo "USING FIXED ARTIFACT PATH"
             echo "=================================================="
 
             ARTIFACT_DIR="$(Pipeline.Workspace)/stage_model_artifact"
 
             if [ ! -d "$ARTIFACT_DIR" ]; then
-              echo "ERROR: Artifact directory not found at expected path"
+              echo "ERROR: Artifact directory not found"
               echo "Workspace dump:"
               ls -R $(Pipeline.Workspace)
               exit 1
             fi
 
-            echo "Artifact directory:"
+            echo "Artifact directory resolved:"
             echo "$ARTIFACT_DIR"
 
             echo "=================================================="
@@ -133,7 +139,7 @@ stages:
         - script: |
             echo "=============================================="
             echo "PRODUCTION DEPLOYMENT SUCCESSFUL"
-            echo "Model logged to MLflow PROD experiment"
+            echo "Model logged into PROD MLflow experiment"
             echo "Weekly deployment completed"
             echo "=============================================="
           displayName: "Summary"
