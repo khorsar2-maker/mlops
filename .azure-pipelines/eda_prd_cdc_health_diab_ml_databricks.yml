@@ -8,21 +8,6 @@ trigger:
       - prod
 
 
-# Run this pipeline for PRs that target the prod branch (e.g. PR from stage -> prod)
-pr:
-  branches:
-    include:
-      - prod
-
-
-resources:
-  pipelines:
-    - pipeline: StageExport
-      source: eda_cdc_health_diab_ml_databricks   # build pipeline name
-      branch: stage
-      trigger: none
-
-
 variables:
   PYTHON_VERSION: '3.10'
   ARTIFACT_NAME: 'wheel'
