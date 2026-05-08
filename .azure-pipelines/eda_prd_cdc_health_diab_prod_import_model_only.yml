@@ -1,7 +1,7 @@
 trigger: none
 
 schedules:
-  - cron: "0 2 * * 1"   # every Monday 2 AM UTC
+  - cron: "0 2 * * 1"
     displayName: Weekly Prod Deployment
     branches:
       include:
@@ -9,55 +9,56 @@ schedules:
     always: true
 
 # =========================================================
-# LINK TO STAGE PIPELINE (IMPORTANT FIX)
+# 🔐 AUTH VARIABLE GROUP (IMPORTANT)
+# =========================================================
+variables:
+  - group: sp_cdc_diab_health_stage   # or PROD group if you have one
+
+pool:
+  vmImage: ubuntu-latest
+
+# =========================================================
+# LINK STAGE PIPELINE
 # =========================================================
 resources:
   pipelines:
-    - pipeline: stage   # alias used in download step
+    - pipeline: stage
       source: eda_cdc_health_diab_stage_export_modelstage_only
       trigger: none
 
 stages:
 
 # =========================================================
-# STAGE 1: DOWNLOAD ARTIFACT FROM STAGE PIPELINE
+# STEP 1: DOWNLOAD STAGE ARTIFACT
 # =========================================================
-- stage: FetchStageArtifact
-  displayName: "Fetch Stage Model Artifact"
-
+- stage: FetchArtifact
   jobs:
     - job: Download
-      pool:
-        vmImage: ubuntu-latest
-
       steps:
+
         - checkout: none
 
-        # ✅ CORRECT AND ONLY SAFE WAY
-        - download: stage
-          artifact: stage_model_artifact
-          downloadPath: $(Pipeline.Workspace)/stage_model_artifact
+        - task: DownloadPipelineArtifact@2
+          inputs:
+            buildType: "latest"
+            artifactName: "stage_model_artifact"
+            targetPath: "$(Pipeline.Workspace)/stage_model_artifact"
+          displayName: "Download Stage Artifact"
 
         - script: |
-            echo "=================================================="
-            echo "VERIFYING DOWNLOADED ARTIFACT"
-            echo "=================================================="
+            echo "VERIFYING ARTIFACT"
             ls -R $(Pipeline.Workspace)/stage_model_artifact
           displayName: "Validate Artifact"
 
 
 # =========================================================
-# STAGE 2: PROD MLFLOW DEPLOYMENT
+# STEP 2: MLflow PROD DEPLOYMENT
 # =========================================================
-- stage: DeployToProdMLflow
-  displayName: "Deploy Model to PROD MLflow"
-  dependsOn: FetchStageArtifact
-
-  variables:
-    - group: sp_cdc_diab_health_stage   # change if needed
+- stage: DeployProd
+  dependsOn: FetchArtifact
 
   jobs:
-    - job: Deploy
+    - job: RunMLflow
       pool:
         vmImage: ubuntu-latest
 
@@ -68,74 +69,45 @@ stages:
           inputs:
             versionSpec: "3.10"
 
+        # =====================================================
+        # 🔐 DATBRICKS AUTH USING VARIABLE GROUP
+        # =====================================================
         - script: |
             set -euxo pipefail
 
-            echo "Installing dependencies..."
-            python -m pip install --upgrade pip
+            pip install --upgrade pip
             pip install mlflow databricks-cli
 
-            echo "Installing Databricks CLI..."
-            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
-
             echo "Configuring Databricks auth..."
+
             mkdir -p ~/.databricks
 
             cat > ~/.databrickscfg <<EOF
             [PROD]
-            host = ${DATABRICKS_HOST}
-            client_id = ${DATABRICKS_CLIENT_ID}
-            client_secret = ${DATABRICKS_SECRET_ID}
+            host = $(DATABRICKS_HOST)
+            client_id = $(DATABRICKS_CLIENT_ID)
+            client_secret = $(DATABRICKS_SECRET_ID)
             EOF
-
-            echo "=================================================="
-            echo "USING STAGE ARTIFACTS"
-            echo "=================================================="
 
             ARTIFACT_DIR="$(Pipeline.Workspace)/stage_model_artifact"
 
+            echo "Using artifact:"
+            echo "$ARTIFACT_DIR"
+
             if [ ! -d "$ARTIFACT_DIR" ]; then
-              echo "ERROR: Artifact directory not found"
-              ls -R $(Pipeline.Workspace)
+              echo "ERROR: artifact missing"
               exit 1
             fi
 
-            echo "Artifact path:"
-            echo "$ARTIFACT_DIR"
-
-            echo "=================================================="
-            echo "RUNNING PROD MLFLOW DEPLOYMENT"
-            echo "=================================================="
+            echo "Running MLflow PROD deployment..."
 
             python src/inference/model_movement/model_import.py \
               --artifact-dir "$ARTIFACT_DIR" \
-              --config-file config/config.json \
-              --env prod
+              --env prod \
+              --config-file config/config.json
 
           displayName: "Run PROD MLflow Deployment"
           env:
             DATABRICKS_HOST: $(DATABRICKS_HOST)
             DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
             DATABRICKS_SECRET_ID: $(DATABRICKS_SECRET_ID)
-
-
-# =========================================================
-# STAGE 3: SUMMARY
-# =========================================================
-- stage: PostDeployment
-  displayName: "Deployment Summary"
-  dependsOn: DeployToProdMLflow
-
-  jobs:
-    - job: Summary
-      pool:
-        vmImage: ubuntu-latest
-
-      steps:
-        - script: |
-            echo "=============================================="
-            echo "PRODUCTION DEPLOYMENT SUCCESSFUL"
-            echo "Model successfully deployed to MLflow PROD"
-            echo "Weekly pipeline completed"
-            echo "=============================================="
-          displayName: "Summary"
