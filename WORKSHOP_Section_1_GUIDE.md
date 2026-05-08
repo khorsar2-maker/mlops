@@ -341,6 +341,6 @@ You are a data scientist tasked with updating the project. For this exercise, yo
     - After stage jobs fully done, then start the PR in Azure, this time merge stage to prod, and think of what's the next steps!
 
 
-    > **Hint:**
-    > - Check **Section 1.6: What Happens When You Push to Git Branches** to see the workflow you can follow.
+     **Hint:**
+    > Check **Section 1.6: What Happens When You Push to Git Branches** to see the workflow you can follow.
 
