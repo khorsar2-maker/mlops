@@ -36,7 +36,7 @@ stages:
         # ✅ CORRECT AND ONLY SAFE WAY
         - download: stage
           artifact: stage_model_artifact
-          path: $(Pipeline.Workspace)/stage_model_artifact
+          downloadPath: $(Pipeline.Workspace)/stage_model_artifact
 
         - script: |
             echo "=================================================="
