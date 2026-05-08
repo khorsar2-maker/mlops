@@ -169,3 +169,92 @@ stages:
             DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
             DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
     # Export approval + export job have been moved to a separate stage (Export_Stage)
+
+
+
+# New stage: run export and approval after deploy completes
+- stage: Export_Stage
+  displayName: Export Stage
+  dependsOn: Deploy_Stage
+  condition: and(succeeded(), eq(variables['Build.SourceBranchName'], 'stage'))
+  variables:
+    - group: DATABRICKS_STAGING
+  jobs:
+    - deployment: StageExportApproval
+      displayName: "Approval: Export Stage Model"
+      environment: MLOps-stage-export
+      strategy:
+        runOnce:
+          deploy:
+            steps:
+              - script: echo "Stage export approved, proceeding."
+                displayName: Approval Acknowledged
+
+    - job: ExportStageModel
+      displayName: Export Stage model artifacts
+      dependsOn: StageExportApproval
+      variables:
+        - group: sp_cdc_diab_health_stage
+      pool:
+        vmImage: ubuntu-latest
+      steps:
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: $(PYTHON_VERSION)
+
+        - script: |
+            set -euxo pipefail
+            echo "[DEBUG] Macro-expanded presence (these lines are expanded by Azure Pipelines agent)"
+            if [ -z "$(DATABRICKS_HOST)" ]; then echo "  DATABRICKS_HOST: MISSING"; else echo "  DATABRICKS_HOST: PRESENT"; fi
+            if [ -z "$(DATABRICKS_CLIENT_ID)" ]; then echo "  DATABRICKS_CLIENT_ID: MISSING"; else echo "  DATABRICKS_CLIENT_ID: PRESENT"; fi
+            if [ -z "$(DATABRICKS_SECRET_ID)" ]; then echo "  DATABRICKS_SECRET_ID: MISSING"; else echo "  DATABRICKS_SECRET_ID: PRESENT"; fi
+            if [ -z "$(SP_NAME)" ]; then echo "  SP_NAME: MISSING"; else echo "  SP_NAME: PRESENT"; fi
+
+            # Map pipeline macros into safe shell variables (avoid unbound errors)
+            # Use pipeline macro expansion so the agent injects values into the script before the shell runs
+            DB_HOST="$(DATABRICKS_HOST)"
+            DB_CLIENT_ID="$(DATABRICKS_CLIENT_ID)"
+            # Prefer reading the secret macro directly (expanded by the agent) — safer for debugging
+            DB_CLIENT_SECRET="$(DATABRICKS_SECRET_ID)"
+
+            # Also show whether the step actually received the env var mapped name (env-level check)
+            if [ -z "${DATABRICKS_CLIENT_SECRET:-}" ]; then echo "  ENV DATABRICKS_CLIENT_SECRET: MISSING"; else echo "  ENV DATABRICKS_CLIENT_SECRET: PRESENT"; fi
+
+            if [ -z "$DB_HOST" ]; then echo "ERROR: DB_HOST is empty (variable not injected)"; exit 2; fi
+            if [ -z "$DB_CLIENT_ID" ]; then echo "ERROR: DB_CLIENT_ID is empty (variable not injected)"; exit 2; fi
+            if [ -z "$DB_CLIENT_SECRET" ]; then echo "ERROR: DB_CLIENT_SECRET is empty (variable not injected)"; exit 2; fi
+
+            python -m pip install --upgrade pip mlflow databricks-cli
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+            cat > ~/.databrickscfg <<EOF
+            [STAGE]
+            host = ${DB_HOST}
+            client_id = ${DB_CLIENT_ID}
+            client_secret = ${DB_CLIENT_SECRET}
+            EOF
+
+            # Quick Databricks CLI diagnostics: check DBFS path and workspace listing
+            # Use safe parameter expansion to avoid 'unbound variable' when ARTIFACT_PATH is not provided
+            echo "Running Databricks CLI checks against artifact path: ${ARTIFACT_PATH:-<unset>}"
+            if [ -n "${ARTIFACT_PATH:-}" ]; then
+              databricks fs ls "${ARTIFACT_PATH}" || echo "databricks fs ls failed or access denied"
+            else
+              echo "ARTIFACT_PATH is not set; skipping databricks fs ls"
+            fi
+            echo "Listing root of workspace (permissions check)"
+            databricks workspace ls / || echo "databricks workspace ls failed or access denied"
+
+            echo "Exporting model from Stage experiment..."
+            ENVIRONMENT=stage python src/inference/model_movement/model_export.py || { echo "Stage model export failed"; exit 1; }
+            echo '{"exported_dir":"exported_model"}' > exported_model/manifest.json
+          displayName: "Debug + Export model"
+          # low level only
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
+
+        - publish: exported_model
+          artifact: stage_model_artifact
+          displayName: Publish Stage model artifact
