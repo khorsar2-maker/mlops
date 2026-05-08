@@ -192,6 +192,10 @@ resources:
               "cost_center": "1003-1010-83145" 
       queue:
         enabled: true
+      schedule:
+        quartz_cron_expression: "0 0 8 ? * THU"
+        timezone_id: "America/New_York"
+        pause_status: "UNPAUSED"
       parameters:
         - name: APP_ENV
           default: ${bundle.target}

@@ -1,0 +1,66 @@
+name: Export_Stage_Only
+
+trigger: none
+
+variables:
+  - group: sp_cdc_diab_health_stage
+
+# Scheduled pipeline run: weekly export for stage branch (Thursday 08:00 America/New_York)
+schedules:
+  - cron: "0 8 * * *"
+    displayName: "Daily Export (Stage) - 08:00 America/New_York"
+    branches:
+      include:
+        - stage
+    always: true
+    timezone: "America/New_York"
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+jobs:
+- job: ExportStageModel
+  displayName: Export Stage model artifacts
+  pool:
+    vmImage: ubuntu-latest
+  steps:
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '3.10'
+
+    - script: |
+        set -euxo pipefail
+        echo "[DEBUG] Running export-only pipeline"
+
+        # Map pipeline macros into shell variables
+        DB_HOST="$(DATABRICKS_HOST)"
+        DB_CLIENT_ID="$(DATABRICKS_CLIENT_ID)"
+        DB_CLIENT_SECRET="$(DATABRICKS_SECRET_ID)"
+
+        if [ -z "$DB_HOST" ] || [ -z "$DB_CLIENT_ID" ] || [ -z "$DB_CLIENT_SECRET" ]; then
+          echo "Missing required Databricks variables. Ensure variable group DATABRICKS_STAGING is linked."
+          exit 2
+        fi
+
+        python -m pip install --upgrade pip mlflow databricks-cli
+        curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+        cat > ~/.databrickscfg <<EOF
+        [STAGE]
+        host = ${DB_HOST}
+        client_id = ${DB_CLIENT_ID}
+        client_secret = ${DB_CLIENT_SECRET}
+        EOF
+
+        echo "Exporting model from Stage experiment..."
+        ENVIRONMENT=stage python src/inference/model_movement/model_export.py || { echo "Stage model export failed"; exit 1; }
+        echo '{"exported_dir":"exported_model"}' > exported_model/manifest.json
+      displayName: "Run stage export script"
+      env:
+        DATABRICKS_HOST: $(DATABRICKS_HOST)
+        DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+        DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
+
+    - publish: exported_model
+      artifact: stage_model_artifact
+      displayName: Publish Stage model artifact
