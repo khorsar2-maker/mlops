@@ -12,7 +12,7 @@ schedules:
 # 🔐 AUTH VARIABLE GROUP (IMPORTANT)
 # =========================================================
 variables:
-  - group: sp_cdc_diab_health_stage   # or PROD group if you have one
+  - group: sp_cdc_diab_health_prod   # or PROD group if you have one
 
 pool:
   vmImage: ubuntu-latest
