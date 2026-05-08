@@ -25,6 +25,7 @@
   "authenticator": "SNOWFLAKE_JWT",
   "warehouse": "RPT_ANALYTICS_SM_WH",
   "database": "TEAMS_DATA_SCIENCE_WRK",
+  "foreign_schema": "CDC_DIAB_HEALTH_INDICATOR",
   "role": "US_CC_SNOW_DATA_SCIENCE_WORKSPACE_CONTRIBUTOR_ROLE",
   "private_key_file": "/Volumes/admin-store/snowflake_connections/us_cc_snow_data_science_workspace_contributor_role/Encrypted_PEM_Private_Key.pem"
   },
@@ -56,6 +57,7 @@
   "authenticator": "SNOWFLAKE_JWT",
   "warehouse": "RPT_ANALYTICS_MD_WH",
   "database": "TEAMS_DATA_SCIENCE_TST",
+  "foreign_schema": "CDC_DIAB_HEALTH_INDICATOR",
   "role": "US_CC_SNOW_DATA_SCIENCE_TST_SERVICE_ROLE",
   "private_key_file": "/Volumes/admin-store/snowflake_connections/us_cc_snow_data_science_tst_service_role/SVC_AIRFLOW_DATA_SCIENCE_TST.pem"
   },
@@ -89,6 +91,7 @@
     "authenticator": "SNOWFLAKE_JWT",
     "warehouse": "RPT_ANALYTICS_MD_WH",
     "database": "TEAMS_DATA_SCIENCE_PRD",
+    "foreign_schema": "CDC_DIAB_HEALTH_INDICATOR",
     "role": "US_CC_SNOW_DATA_SCIENCE_PRD_SERVICE_ROLE",
     "private_key_file": "/Volumes/admin-store/snowflake_connections/us_cc_snow_data_science_prd_service_role/SVC_AIRFLOW_DATA_SCIENCE_PRD.pem"
 
