@@ -342,5 +342,5 @@ You are a data scientist tasked with updating the project. For this exercise, yo
 
 
      **Hint:**
-    > Check **Section 1.6: What Happens When You Push to Git Branches** to see the workflow you can follow.
+     Check **Section 1.6: What Happens When You Push to Git Branches** to see the workflow you can follow.
 
