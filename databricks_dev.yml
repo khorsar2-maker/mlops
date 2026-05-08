@@ -1,0 +1,48 @@
+# Databricks Asset Bundle configuration for Development (MAIN) Environment
+# Dev deploys full workload (training + inference)
+bundle:
+  name: "eda_cdc_diab_health_ml_databricks"
+
+
+include:
+  - config/**
+  - resources/dev/*.yml
+
+
+variables:
+  target_catalog: 
+    default: cl_ds_dev
+  target_schema:  
+    default: cdc_diab_health_main
+
+
+sync:
+  include:
+    - notebooks/**
+    - config/**
+    - src/**
+    - dist/**
+
+
+targets:
+  main:
+    mode: production
+    workspace:
+      host: "https://adb-8327051358258325.5.azuredatabricks.net"
+      root_path: /eda_project/${bundle.name}
+    variables:
+      target_catalog: cl_ds_dev
+      target_schema: cdc_diab_health_main
+    run_as: 
+      service_principal_name: e8c65e52-56ed-4fdc-a769-3337cacd3c12
+    permissions:
+      - service_principal_name: e8c65e52-56ed-4fdc-a769-3337cacd3c12
+        level: CAN_MANAGE
+      - group_name: GS-CC-Azure-MLOps
+        level: CAN_MANAGE
+      - group_name: GS-CC-Azure-Data-Science
+        level: CAN_VIEW
+      - user_name: guptav7@ccf.org
+        level: CAN_MANAGE
+      - user_name: HUM5@ccf.org
+        level: CAN_MANAGE

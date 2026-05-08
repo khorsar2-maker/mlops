@@ -1,0 +1,260 @@
+# Pipeline 1: Build, Dev Deploy, Stage Deploy, & Export
+# Pipeline_name: eda_cdc_health_diab_ml_databricks
+# Triggers: main (dev), stage (stage deploy & export)
+
+trigger:
+  branches:
+    include:
+      - main
+      - stage
+
+variables:
+  PYTHON_VERSION: '3.10'
+  ARTIFACT_NAME: 'wheel'
+  BUNDLE_CONFIG_DEV: 'databricks_dev.yml'
+  BUNDLE_CONFIG_STAGE: 'databricks_stage.yml'
+
+
+#-----------------------------------
+# 2) BUILD Wheel
+#-----------------------------------
+
+
+stages:
+- stage: Build
+  displayName: Build Wheel
+  jobs:
+    - job: Build
+      displayName: "Build and publish wheel artifact"
+      pool:
+        vmImage: 'ubuntu-latest'
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+
+        - task: UsePythonVersion@0
+          displayName: "Use Python $(PYTHON_VERSION)"
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+
+        - script: |
+            set -euxo pipefail
+            python -m pip install --upgrade pip build
+            python -m build
+          displayName: "Build wheel"
+
+        - publish: dist
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Publish wheel artifact"
+
+  #-----------------------------------
+  # 2) DEPLOY TO DEV (main branch)
+  #-----------------------------------
+
+- stage: Deploy_Dev
+  displayName: Deploy to Main
+  dependsOn: Build
+  condition: and(succeeded(), eq(variables['Build.SourceBranchName'], 'main'))
+  variables:
+    - group: DATABRICKS_DEV
+  jobs:
+    - job: DeployDevBundle
+      displayName: "Validate & Deploy Main bundle"
+      pool:
+        vmImage: 'ubuntu-latest'
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+        - download: current
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Download wheel artifact"
+
+        - script: |
+            set -euxo pipefail
+            rm -rf dist && mkdir -p dist
+            # Pick first wheel in artifact folder (only one expected)
+            WHEEL_FILE=$(ls "$(Pipeline.Workspace)/$(ARTIFACT_NAME)"/*.whl | head -n 1)
+            cp "$WHEEL_FILE" dist/
+            echo "Copied wheel to dist/: $WHEEL_FILE"
+            ls -lh dist
+          displayName: "Prepare dist/ for bundle deploy (Dev)"
+
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+
+        - script: |
+            python -m pip install --upgrade pip
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+          displayName: "Install Databricks CLI"
+
+        - script: |
+            cat > ~/.databrickscfg <<EOF
+            [DEV]
+            host = ${DATABRICKS_HOST}
+            client_id = ${DATABRICKS_CLIENT_ID}
+            client_secret = ${DATABRICKS_CLIENT_SECRET}
+            EOF
+            cp $(BUNDLE_CONFIG_DEV) databricks.yml
+            echo "Validating dev bundle (config: $(BUNDLE_CONFIG_DEV))..."
+            databricks bundle validate --target main --profile DEV
+            echo "Deploying dev bundle (config: $(BUNDLE_CONFIG_DEV))..."
+            databricks bundle deploy --target main --profile DEV
+          displayName: "Validate & Deploy"
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
+
+
+  #-----------------------------------
+  # 3) DEPLOY TO STAGE (stage branch)
+  #-----------------------------------
+
+- stage: Deploy_Stage
+  displayName: Deploy to Stage
+  dependsOn: Build
+  condition: and(succeeded(), eq(variables['Build.SourceBranchName'], 'stage'))
+  variables:
+    - group: DATABRICKS_STAGING
+  jobs:
+    - job: DeployStageBundle
+      displayName: "Validate & Deploy Stage bundle"
+      pool:
+        vmImage: 'ubuntu-latest'
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+        - download: current
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Download wheel artifact"
+
+        - script: |
+            set -euxo pipefail
+            rm -rf dist && mkdir -p dist
+            WHEEL_FILE=$(ls "$(Pipeline.Workspace)/$(ARTIFACT_NAME)"/*.whl | head -n 1)
+            cp "$WHEEL_FILE" dist/
+            echo "Copied wheel to dist/: $WHEEL_FILE"
+            ls -lh dist
+          displayName: "Prepare dist/ for bundle deploy (Stage)"
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+
+        - script: |
+            python -m pip install --upgrade pip
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+          displayName: "Install Databricks CLI"
+
+        - script: |
+            cat > ~/.databrickscfg <<EOF
+            [STAGE]
+            host = ${DATABRICKS_HOST}
+            client_id = ${DATABRICKS_CLIENT_ID}
+            client_secret = ${DATABRICKS_CLIENT_SECRET}
+            EOF
+            cp $(BUNDLE_CONFIG_STAGE) databricks.yml
+            echo "Validating stage bundle (config: $(BUNDLE_CONFIG_STAGE))..."
+            databricks bundle validate --target stage --profile STAGE
+            echo "Deploying stage bundle (config: $(BUNDLE_CONFIG_STAGE))..."
+            databricks bundle deploy --target stage --profile STAGE
+          displayName: "Validate & Deploy"
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
+    # Export approval + export job have been moved to a separate stage (Export_Stage)
+
+
+
+# New stage: run export and approval after deploy completes
+- stage: Export_Stage
+  displayName: Export Stage
+  dependsOn: Deploy_Stage
+  condition: and(succeeded(), eq(variables['Build.SourceBranchName'], 'stage'))
+  variables:
+    - group: DATABRICKS_STAGING
+  jobs:
+    - deployment: StageExportApproval
+      displayName: "Approval: Export Stage Model"
+      environment: MLOps-stage-export
+      strategy:
+        runOnce:
+          deploy:
+            steps:
+              - script: echo "Stage export approved, proceeding."
+                displayName: Approval Acknowledged
+
+    - job: ExportStageModel
+      displayName: Export Stage model artifacts
+      dependsOn: StageExportApproval
+      variables:
+        - group: DATABRICKS_STAGING
+      pool:
+        vmImage: ubuntu-latest
+      steps:
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: $(PYTHON_VERSION)
+
+        - script: |
+            set -euxo pipefail
+            echo "[DEBUG] Macro-expanded presence (these lines are expanded by Azure Pipelines agent)"
+            if [ -z "$(DATABRICKS_HOST)" ]; then echo "  DATABRICKS_HOST: MISSING"; else echo "  DATABRICKS_HOST: PRESENT"; fi
+            if [ -z "$(DATABRICKS_CLIENT_ID)" ]; then echo "  DATABRICKS_CLIENT_ID: MISSING"; else echo "  DATABRICKS_CLIENT_ID: PRESENT"; fi
+            if [ -z "$(DATABRICKS_SECRET_ID)" ]; then echo "  DATABRICKS_SECRET_ID: MISSING"; else echo "  DATABRICKS_SECRET_ID: PRESENT"; fi
+            if [ -z "$(SP_NAME)" ]; then echo "  SP_NAME: MISSING"; else echo "  SP_NAME: PRESENT"; fi
+
+            # Map pipeline macros into safe shell variables (avoid unbound errors)
+            # Use pipeline macro expansion so the agent injects values into the script before the shell runs
+            DB_HOST="$(DATABRICKS_HOST)"
+            DB_CLIENT_ID="$(DATABRICKS_CLIENT_ID)"
+            # Prefer reading the secret macro directly (expanded by the agent) — safer for debugging
+            DB_CLIENT_SECRET="$(DATABRICKS_SECRET_ID)"
+
+            # Also show whether the step actually received the env var mapped name (env-level check)
+            if [ -z "${DATABRICKS_CLIENT_SECRET:-}" ]; then echo "  ENV DATABRICKS_CLIENT_SECRET: MISSING"; else echo "  ENV DATABRICKS_CLIENT_SECRET: PRESENT"; fi
+
+            if [ -z "$DB_HOST" ]; then echo "ERROR: DB_HOST is empty (variable not injected)"; exit 2; fi
+            if [ -z "$DB_CLIENT_ID" ]; then echo "ERROR: DB_CLIENT_ID is empty (variable not injected)"; exit 2; fi
+            if [ -z "$DB_CLIENT_SECRET" ]; then echo "ERROR: DB_CLIENT_SECRET is empty (variable not injected)"; exit 2; fi
+
+            python -m pip install --upgrade pip mlflow databricks-cli
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+
+            cat > ~/.databrickscfg <<EOF
+            [STAGE]
+            host = ${DB_HOST}
+            client_id = ${DB_CLIENT_ID}
+            client_secret = ${DB_CLIENT_SECRET}
+            EOF
+
+            # Quick Databricks CLI diagnostics: check DBFS path and workspace listing
+            # Use safe parameter expansion to avoid 'unbound variable' when ARTIFACT_PATH is not provided
+            echo "Running Databricks CLI checks against artifact path: ${ARTIFACT_PATH:-<unset>}"
+            if [ -n "${ARTIFACT_PATH:-}" ]; then
+              databricks fs ls "${ARTIFACT_PATH}" || echo "databricks fs ls failed or access denied"
+            else
+              echo "ARTIFACT_PATH is not set; skipping databricks fs ls"
+            fi
+            echo "Listing root of workspace (permissions check)"
+            databricks workspace ls / || echo "databricks workspace ls failed or access denied"
+
+            echo "Exporting model from Stage experiment..."
+            ENVIRONMENT=stage python src/inference/model_movement/model_export.py || { echo "Stage model export failed"; exit 1; }
+            echo '{"exported_dir":"exported_model"}' > exported_model/manifest.json
+          displayName: "Debug + Export model"
+          # low level only
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_SECRET_ID)
+
+        - publish: exported_model
+          artifact: stage_model_artifact
+          displayName: Publish Stage model artifact

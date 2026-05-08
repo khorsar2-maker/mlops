@@ -1,0 +1,41 @@
+resources:
+  pipelines:
+    pipeline_eda_cdc_diab_health_training_data_pull_ml_databricks_pipeline:
+      name: eda_cdc_diab_health_training_data_pull_ml_databricks_pipeline
+      run_as:
+        service_principal_name: 686564ef-8f67-4df3-b00c-6408bea5448c
+      configuration:
+        APP_ENV: ${bundle.target}
+        CONFIG_PATH: ${workspace.file_path}/config/config.json
+        target_catalog: ${var.target_catalog}
+        target_schema: ${var.target_schema}
+      libraries:
+        - notebook:
+            path: ${workspace.file_path}/src/components/data_ingestion/training_data_pull
+      schema: ${var.target_schema}
+      photon: false
+      catalog: ${var.target_catalog}
+      notifications:
+        - email_recipients:
+            - guptav7@ccf.org
+            - hum5@ccf.org
+#            - 
+          alerts:
+            - on-update-success
+            - on-update-failure
+            - on-update-fatal-failure
+            - on-flow-failure
+      serverless: True
+      edition: ADVANCED
+      root_path: ${workspace.file_path}/src/components/data_ingestion
+      permissions:
+        - service_principal_name: 686564ef-8f67-4df3-b00c-6408bea5448c
+          level: CAN_MANAGE
+        - group_name: GS-CC-Azure-MLOps
+          level: CAN_MANAGE
+        - group_name: GS-CC-Azure-Data-Science
+          level: CAN_VIEW
+        - user_name: guptav7@ccf.org
+          level: CAN_MANAGE
+        - user_name: HUM5@ccf.org
+          level: CAN_MANAGE

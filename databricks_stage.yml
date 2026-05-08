@@ -1,0 +1,45 @@
+# Databricks Asset Bundle configuration for Stage Environment
+# Stage deploys inference + training pipelines (full workload) with stage catalog.
+bundle:
+  name: "eda_cdc_diab_health_ml_databricks"
+
+include:
+  - config/**
+  - resources/stage/*.yml
+
+variables:
+  target_catalog:
+    default: cl_ds_stage
+  target_schema:
+    default: cdc_diab_health
+
+sync:
+  include:
+    - notebooks/**
+    - config/**
+    - src/**
+    - dist/**
+
+
+targets:
+  stage:
+    mode: production
+    workspace:
+      host: "https://adb-7453026412633950.10.azuredatabricks.net/"
+      root_path: /eda_project/${bundle.name}
+    variables:
+      target_catalog: cl_ds_stage
+      target_schema: cdc_diab_health
+    run_as:
+      service_principal_name: 686564ef-8f67-4df3-b00c-6408bea5448c
+    permissions:
+      - service_principal_name: 686564ef-8f67-4df3-b00c-6408bea5448c
+        level: CAN_MANAGE
+      - group_name: GS-CC-Azure-MLOps
+        level: CAN_MANAGE
+      - group_name: GS-CC-Azure-Data-Science
+        level: CAN_VIEW
+      - user_name: guptav7@ccf.org
+        level: CAN_MANAGE
+      - user_name: HUM5@ccf.org
+        level: CAN_MANAGE

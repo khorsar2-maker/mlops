@@ -1,0 +1,120 @@
+# Pipeline 2: Release Production and Model Import/Promotion
+# Pipeline name: eda_prd_cdchealth_diab_ml_databricks
+# Trigger: prod branch only. Pulls latest successful Stage run artifact from Pipeline 1.
+
+trigger:
+  branches:
+    include:
+      - prod
+
+
+# Run this pipeline for PRs that target the prod branch (e.g. PR from stage -> prod)
+pr:
+  branches:
+    include:
+      - prod
+
+
+resources:
+  pipelines:
+    - pipeline: StageExport
+      source: eda_cdc_health_diab_ml_databricks   # build pipeline name
+      branch: stage
+      trigger: none
+
+
+variables:
+  PYTHON_VERSION: '3.10'
+  ARTIFACT_NAME: 'wheel'
+  BUNDLE_CONFIG_PROD: 'databricks_prod.yml'
+  DATABRICKS_PROMOTION_JOB_NAME: 'eda_cdc_health_diab_ml_databricks_model_movement'
+
+  #-----------------------------------
+  # 3) BUILD Wheel
+  #-----------------------------------
+
+
+stages:
+- stage: Build
+  displayName: Build Wheel
+  jobs:
+    - job: Build
+      displayName: "Build and publish wheel artifact"
+      pool:
+        vmImage: 'ubuntu-latest'
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+
+        - task: UsePythonVersion@0
+          displayName: "Use Python $(PYTHON_VERSION)"
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+
+        - script: |
+            set -euxo pipefail
+            python -m pip install --upgrade pip build
+            python -m build
+          displayName: "Build wheel"
+
+        - publish: dist
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Publish wheel artifact"
+
+
+  #-----------------------------------
+  # 3) DEPLOY TO PROD
+  #-----------------------------------
+
+
+
+- stage: Deploy_Prod
+  displayName: "Deploy to Prod"
+  dependsOn: Build
+  variables:
+    - group: DATABRICKS_PROD
+  jobs:
+    - job: DeployProdBundle
+      displayName: "Deploy Prod bundle"
+      pool:
+        vmImage: ubuntu-latest
+      steps:
+        - checkout: self
+          clean: true
+          displayName: "Checkout repository"
+        - download: current
+          artifact: $(ARTIFACT_NAME)
+          displayName: "Download wheel artifact"
+        - script: |
+            set -euxo pipefail
+            rm -rf dist && mkdir -p dist
+            # Pick first wheel in artifact folder (only one expected)
+            WHEEL_FILE=$(ls "$(Pipeline.Workspace)/$(ARTIFACT_NAME)"/*.whl | head -n 1)
+            cp "$WHEEL_FILE" dist/
+            echo "Copied wheel to dist/: $WHEEL_FILE"
+            ls -lh dist
+          displayName: "Prepare dist/ for bundle deploy (prod)"
+
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: '$(PYTHON_VERSION)'
+        - script: |
+            set -euxo pipefail
+            curl -fsSL https://raw.githubusercontent.com/databricks/setup-cli/main/install.sh | sh
+            cat > ~/.databrickscfg <<EOF
+            [PROD]
+            host = ${DATABRICKS_HOST}
+            client_id = ${DATABRICKS_CLIENT_ID}
+            client_secret = ${DATABRICKS_CLIENT_SECRET}
+            EOF
+            cp $(BUNDLE_CONFIG_PROD) databricks.yml
+            echo "Validating prod bundle..."
+            databricks bundle validate --target prod --profile PROD
+            echo "Deploying prod bundle..."
+            databricks bundle deploy --target prod --profile PROD
+          displayName: "Validate & Deploy Prod"
+          env:
+            DATABRICKS_HOST: $(DATABRICKS_HOST)
+            DATABRICKS_CLIENT_ID: $(DATABRICKS_CLIENT_ID)
+            DATABRICKS_CLIENT_SECRET: $(DATABRICKS_CLIENT_SECRET)

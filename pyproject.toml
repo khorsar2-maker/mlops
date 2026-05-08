@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+
+[project]
+name = "CDC_DIAB_HEALTH"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+"paramiko",
+"databricks-sdk==0.40.0",
+"jinja2",
+"databricks-feature-engineering",
+"databricks-feature-store",
+"pdfkit",
+"xgboost",
+"mlflow",
+"mlflow-skinny[databricks]",
+"optuna",
+"optuna-integration",
+"shap",
+"sparkxgb",
+"snowflake-connector-python",
+"snowflake",
+"langchain-openai",
+"typing_extensions",
+"pyspark",
+"openai",
+"msal",
+"azure-identity",
+"azure-keyvault-secrets",
+"scikit-learn",
+"numpy",
+"pandas",
+"matplotlib",
+"pyyaml"
+]
+
+
+[tool.setuptools.packages.find]
+where = ["src"]
