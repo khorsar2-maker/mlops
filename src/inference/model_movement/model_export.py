@@ -102,6 +102,7 @@ def main():
     # -----------------------------------------------------
     runs = client.search_runs(
         experiment_ids=[experiment.experiment_id],
+        filter_string="tags.is_model_training_run = 'true'",
         order_by=["start_time DESC"],
         max_results=1,
     )
