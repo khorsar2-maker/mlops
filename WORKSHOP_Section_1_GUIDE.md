@@ -278,13 +278,13 @@ You are a data scientist tasked with updating the project. For this exercise, yo
 3. **Open the Training Data Pull Notebook**
     - In VS Code, navigate to `src/components/data_ingestion/training_data_pull.ipynb`.
 
-2. **Locate the Feature Selection Rule**
+4. **Locate the Feature Selection Rule**
     - Find the line that defines the `valid_Age` rule in last cell:
       ```python
       "valid_Age": "(Age BETWEEN 7 AND 13)",
       ```
 
-3. **Edit the Rule**
+5. **Edit the Rule**
     - Change the age range to your desired values from (1-13), for example:
       ```python
       "valid_Age": "(Age BETWEEN 5 AND 13)", 
@@ -295,10 +295,10 @@ You are a data scientist tasked with updating the project. For this exercise, yo
     > 
     > - Data set reference: [CDC Diabetes Health Indicators](https://archive.ics.uci.edu/dataset/891/cdc+diabetes+health+indicators)
 
-4. **Save the Notebook**
+6. **Save the Notebook**
     - Make sure to save your changes in VS Code.
 
-5. **Commit Your Change**
+7. **Commit Your Change**
     go to VS Code source control(Ctrl+Shift=G), click "+" to stage the changes and commit it 
     or alternatively you can:
     - Open a terminal in the project root directory.
@@ -311,7 +311,7 @@ You are a data scientist tasked with updating the project. For this exercise, yo
       git commit -m "feat: update valid_Age selection rule in training_data_pull.ipynb"
       ```
 
-6. **Push to Azure DevOps**
+8. **Push to Azure DevOps**
     Multiple ways , directly syn from source control or click push botton or:
     - Push your branch to the remote repository:
       ```bash
@@ -319,24 +319,24 @@ You are a data scientist tasked with updating the project. For this exercise, yo
       ```
     Now your code update is shown in your own branch in Azure repo
 
-7. **Create a Pull Request to Main**
-    - In Azure DevOps, open a new pull request from your feature branch to `main`.
+9. **Create a Pull Request to Dev**
+    - In Azure DevOps, open a new pull request from your feature branch to `Dev`. and request someone to approve to `Dev`. Stop here!!!!! .`Dev` will be merge to `Main` later, please hold on here, do NOT push to `Dev` and `Main` because multiple people is working at same time, so only the solution change will push to `Dev` and later to `Main` in case of unforseen accident happens. and everyone can watch and follow the process together
     - Add a clear title and description, then assign a reviewer.
 
-8. **Complete the Pull Request**
+10. **Complete the Pull Request**
     - Once approved, complete and merge the PR. This will trigger the CI/CD pipeline.
 
-9. **Monitor the Pipeline**
+11. **Monitor the Pipeline**
     - Go to Azure DevOps → Navigate to Pipelines and watch the pipeline run. Your change will be deployed through the automated process.
     pipeline link: https://dev.azure.com/ClevelandClinic/EA-Analytics/_build?definitionId=1982
 
-10. **Run Updated job in Databricks**
+12. **Run Updated job in Databricks**
 
     - Go to Databricks dev workspace. Navigate project bundle path: `/Workspace/eda_project/eda_cdc_diab_health_ml_databricks` you will see the code updated there, check and see the update.
     - Then go to Job and Pipeline UI, you will find your job for this project anything job or pipeline include `cdc_diab_health` and run as `SP_cdc_diab_health_main` belongs to this project in dev workspace.
     - Run the job, check the out put, make sure everything is as desired
 
-11.  **Create Pull Request to Stage**
+12.  **Create Pull Request to Stage**
     - Once everything in main is as desired, go back to Azure devops repeate the pull request similar to make a PR to merge changes to main, this time Merge changes from main to stage, and think of what's the next step! 
     - After stage jobs fully done, then start the PR in Azure, this time merge stage to prod, and think of what's the next steps!
 
